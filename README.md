@@ -6,6 +6,8 @@ It's a home-screen web app hosted on GitHub Pages at https://jackpakela-pq.githu
 The pages here are only the interface. All data lives in the `budget` schema of The House Menu's Supabase
 project, behind sign-in, and its access rules only answer to members of each household.
 
-- `index.html`, `styles.css`, `app.js`: the app
+- `index.html`, `styles.css`, `app.js`: the app (Home, History, Charts, Settings, setup, invites)
+- `import.js`: reads card statements (PDF, CSV, OFX/QFX) in the browser; files are never uploaded
 - `config.js`: Supabase project URL and publishable key (safe to publish)
-- `vendor/supabase.js`: the Supabase client library
+- `sw.js`, `manifest.webmanifest`, `icons/`: home-screen install and offline shell
+- `vendor/`: the Supabase client and pdf.js (Apache 2.0, see `vendor/pdfjs/LICENSE`)

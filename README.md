@@ -12,3 +12,6 @@ project, behind sign-in, and its access rules only answer to members of each hou
 - `sw.js`, `manifest.webmanifest`, `icons/`: home-screen install and offline shell
 - `fonts/`: Inter (SIL Open Font License, see `fonts/INTER-LICENSE.txt`)
 - `vendor/`: the Supabase client and pdf.js (Apache 2.0, see `vendor/pdfjs/LICENSE`)
+
+When publishing a change, bump the `?v=` number on the files in `index.html` (and the cache name in `sw.js`),
+so browsers load the new files together instead of mixing them with cached ones.

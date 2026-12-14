@@ -12,6 +12,8 @@
 
   const main = document.getElementById('main');
   const nav = document.getElementById('nav');
+  const side = document.getElementById('side');
+  const sideFoot = document.getElementById('side-foot');
   const toastEl = document.getElementById('toast');
   const dlg = document.getElementById('dlg');
 
@@ -104,6 +106,8 @@
     up: 'M6 15l6-6 6 6',
     down: 'M6 9l6 6 6-6',
     file: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6',
+    people: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 2.7-5 6-5s6 2 6 5M16 11a2.5 2.5 0 100-5M17 14.5c2.4.4 4 2 4 5.5',
+    person: 'M12 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM5 20c0-3.6 3.1-6 7-6s7 2.4 7 6',
   };
   const icon = name => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'ic' }, s('path', { d: ICONS[name] }));
 
@@ -112,6 +116,13 @@
     const h1 = main.querySelector('h1');
     if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
     window.scrollTo(0, 0);
+  }
+
+  function setShell(on) {
+    nav.hidden = !on;
+    side.hidden = !on;
+    document.body.classList.toggle('has-shell', on);
+    if (on && S.member) sideFoot.replaceChildren(h('p', {}, S.household ? S.household.name : ''), h('p', {}, `Signed in as ${S.member.display_name}`));
   }
 
   let toastTimer;
@@ -202,19 +213,19 @@
 
   async function load() {
     const { data: { session } } = await sb.auth.getSession();
-    if (!session) { nav.hidden = true; return renderSignIn(); }
+    if (!session) { setShell(false); return renderSignIn(); }
     S.user = session.user;
     const mine = ok(await sb.from('members').select('id, household_id, user_id, display_name, role').eq('user_id', S.user.id));
     S.member = mine[0] || null;
     const pendingJoin = sessionStorage.getItem('budget-join');
     if (!S.member) {
-      nav.hidden = true;
+      setShell(false);
       return pendingJoin ? renderJoin(pendingJoin) : renderSetup();
     }
     if (pendingJoin) { sessionStorage.removeItem('budget-join'); toast('You’re already in a household.'); }
     await loadData();
-    if (!activeCats().length && !S.categories.length) { nav.hidden = true; return renderSetup(); }
-    nav.hidden = false;
+    if (!activeCats().length && !S.categories.length) { setShell(false); return renderSetup(); }
+    setShell(true);
     if (missingAmounts().length && !sessionStorage.getItem('budget-amounts-later')) return renderYourAmounts();
     route();
   }
@@ -229,8 +240,9 @@
   function route() {
     const key = (location.hash.match(/^#\/?([a-z]*)/) || [])[1] || '';
     const fn = ROUTES[key] || renderHome;
-    for (const a of nav.querySelectorAll('a[data-nav]')) {
-      if (a.dataset.nav === (key === 'import' ? 'history' : key)) a.setAttribute('aria-current', 'page');
+    for (const a of document.querySelectorAll('a[data-nav]')) {
+      const target = key === 'import' && a.closest('.tabbar') ? 'history' : key;
+      if (a.dataset.nav === target) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
     fn();
@@ -281,7 +293,7 @@
 
     show(h('div', { class: 'signin stack-lg' },
       h('div', { class: 'stack' },
-        h('div', { class: 'brand-row' }, h('div', { class: 'brand-mark', 'aria-hidden': 'true' }, '$'), h('h1', {}, 'Budget')),
+        h('div', { class: 'brand-row' }, h('img', { src: 'icons/icon-192.png', alt: '', width: 40, height: 40 }), h('h1', {}, 'Budget')),
         joining ? h('p', { class: 'notice' }, 'You’ve been invited to a household. Sign in to join it.')
           : h('p', { class: 'muted' }, 'Sign in with your House Menu account.')),
       form));
@@ -345,7 +357,7 @@
     const addBtn = h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => addRow(undefined, true) }, '+ Add a category');
     const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Create my budget');
 
-    const form = h('form', { class: 'stack-lg', novalidate: true, onsubmit: async e => {
+    const form = h('form', { class: 'stack-lg narrow', novalidate: true, onsubmit: async e => {
       e.preventDefault();
       err.replaceChildren();
       for (const el of form.querySelectorAll('[aria-invalid]')) el.removeAttribute('aria-invalid');
@@ -446,7 +458,7 @@
   }
 
   function renderYourAmounts() {
-    nav.hidden = true;
+    setShell(false);
     const cats = missingAmounts();
     const err = h('div', { class: 'error', role: 'alert' });
     const fields = cats.map(c => ({ c, f: amountField(nextId('amt'), '', c.name) }));
@@ -475,11 +487,18 @@
         h('p', { class: 'muted' }, 'These categories are separate: each person has their own monthly amount. Only the totals are visible to others in the household.')),
       h('div', { class: 'card stack' }, fields.map(x => x.f.el)),
       err, btn,
-      h('button', { class: 'btn-link', type: 'button', onclick: () => { sessionStorage.setItem('budget-amounts-later', '1'); nav.hidden = false; route(); } }, 'Do this later')));
+      h('button', { class: 'btn-link', type: 'button', onclick: () => { sessionStorage.setItem('budget-amounts-later', '1'); setShell(true); route(); } }, 'Do this later')));
   }
 
   /* ---------- Bars ---------- */
 
+  const BAR_MODES = ['monthly', 'reserves', 'both'];
+  UI.barMode = BAR_MODES.includes(localStorage.getItem('budget-barmode')) ? localStorage.getItem('budget-barmode') : 'monthly';
+  const reservesNow = b => round2(num(b.reserves_left) - num(b.shortfall));
+
+  const kindBadge = kind => h('span', { class: `badge badge-${kind}` }, icon(kind === 'shared' ? 'people' : 'person'), kind === 'shared' ? 'Shared' : 'Separate');
+
+  // "Both": allowance and reserves in one bar.
   function statusText(b) {
     const alw = num(b.allowance_left), res = num(b.reserves_left), short = num(b.shortfall);
     if (short > 0 && alw > 0) return `${money(alw)} left this month · ${money(short)} to repay`;
@@ -489,7 +508,6 @@
     if (res > 0) return `${money(alw)} left this month · ${money(res)} in reserves`;
     return `${money(alw)} left this month`;
   }
-
   function bar(b) {
     const alw = num(b.allowance_left), res = num(b.reserves_left), short = num(b.shortfall);
     const scale = num(b.allowance) + Math.abs(num(b.reserves_start));
@@ -500,50 +518,166 @@
       alw > 0 && h('i', { class: 'b-alw', style: { width: pct(alw) } }));
   }
 
+  // "Monthly": only this month's allowance. Every bar is full length = that category's monthly amount.
+  function monthlyStatus(b) {
+    const a = num(b.allowance), left = num(b.allowance_left), over = Math.max(0, num(b.spent) - a);
+    if (a === 0) return { text: 'No monthly amount' };
+    if (left > 0) return { text: `${money(left)} left of ${money(a)}` };
+    if (num(b.shortfall) > 0) return { text: `Allowance used · ${money(num(b.shortfall))} short`, cls: 'is-short' };
+    if (over > 0) return { text: `Allowance used · ${money(over)} from reserves` };
+    return { text: 'Allowance used' };
+  }
+  function monthlyBar(b) {
+    const a = num(b.allowance), left = num(b.allowance_left);
+    return h('div', { class: 'bar', 'aria-hidden': 'true' },
+      a > 0 && left > 0 && h('i', { class: 'b-alw', style: { width: `${Math.min(100, (left / a) * 100)}%` } }));
+  }
+
+  // "Reserves": only saved (green) or short (red) money. Bars share one scale so they compare.
+  function reservesStatus(v) {
+    if (v > 0) return { text: `${money(v)} in reserves`, cls: 'is-good' };
+    if (v < 0) return { text: `${money(-v)} short`, cls: 'is-short' };
+    return { text: 'No reserves yet' };
+  }
+  function reservesBar(v, maxAbs, diverge) {
+    const w = maxAbs > 0 ? (Math.abs(v) / maxAbs) * (diverge ? 50 : 100) : 0;
+    return h('div', { class: `bar${diverge ? ' diverge' : ''}`, 'aria-hidden': 'true' },
+      v > 0 && h('i', { class: 'b-res', style: { width: `${w}%` } }),
+      v < 0 && h('i', { class: 'b-short', style: { width: `${w}%` } }));
+  }
+
+  function barKey(mode) {
+    const item = (cls, label) => h('span', {}, h('i', { class: cls }), label);
+    const parts = {
+      monthly: [item('b-alw', 'Left this month')],
+      reserves: [item('b-res', 'Saved'), item('b-short', 'Short')],
+      both: [item('b-alw', 'Left this month'), item('b-res', 'Reserves'), item('b-short', 'Short')],
+    }[mode];
+    return h('div', { class: 'bar-key', 'aria-hidden': 'true' }, parts);
+  }
+
+  function categoryRows(envs, mode, month) {
+    const maxAbs = Math.max(0, ...envs.map(e => Math.abs(reservesNow(e.b))));
+    const diverge = envs.some(e => reservesNow(e.b) < 0);
+    return h('ul', { class: 'cats' }, envs.map(({ cat, memberId, b }) => {
+      const noAmount = cat.kind === 'separate' && allowanceFor(cat.id, memberId, month) == null;
+      const who = cat.kind === 'separate' && UI.view === 'household' ? memberName(memberId) : null;
+      let barEl, st;
+      if (noAmount) { barEl = h('div', { class: 'bar', 'aria-hidden': 'true' }); st = { text: isMe(memberId) ? 'Set your amount in Settings' : 'Amount not set yet' }; }
+      else if (mode === 'reserves') { const v = reservesNow(b); barEl = reservesBar(v, maxAbs, diverge); st = reservesStatus(v); }
+      else if (mode === 'both') { barEl = bar(b); st = { text: statusText(b), cls: num(b.shortfall) > 0 ? 'is-short' : '' }; }
+      else { barEl = monthlyBar(b); st = monthlyStatus(b); }
+      return h('li', { class: 'cat' },
+        h('div', { class: 'cat-top' },
+          h('h3', { class: 'cat-name' }, cat.name, who && h('span', { class: 'who' }, who), kindBadge(cat.kind)),
+          h('span', { class: 'cat-per' }, noAmount ? 'No amount yet' : `${money(b.allowance)}/mo`)),
+        barEl,
+        h('p', { class: `cat-status${st.cls ? ` ${st.cls}` : ''}` }, st.text));
+    }));
+  }
+
   function viewToggle(onchange) {
     if (!multi()) return null;
     const name = nextId('view');
     const opt = (value, label) => h('label', {}, h('input', { type: 'radio', name, value, checked: UI.view === value, onchange: () => {
       UI.view = value; localStorage.setItem('budget-view', value); onchange();
     } }), h('span', {}, label));
-    return h('fieldset', { class: 'view-toggle' }, h('legend', { class: 'vh' }, 'Show'), h('div', { class: 'seg seg-wide' }, opt('mine', 'Mine'), opt('household', 'Household')));
+    return h('fieldset', { class: 'plain' }, h('legend', { class: 'vh' }, 'Show'), h('div', { class: 'seg' }, opt('mine', 'Mine'), opt('household', 'Household')));
   }
 
-  /* ---------- Home ---------- */
+  function spendingSlices(envs) {
+    const byCat = new Map();
+    for (const e of envs) byCat.set(e.cat.id, (byCat.get(e.cat.id) || 0) + num(e.b.spent));
+    let slices = [...byCat].filter(([, v]) => v > 0).map(([id, v]) => ({ cat: catById(id), value: round2(v) }))
+      .sort((a, b) => a.cat.sort_order - b.cat.sort_order)
+      .map(x => ({ label: x.cat.name, value: x.value, color: catColor(x.cat) }));
+    const noColor = slices.filter(x => !x.color);
+    if (noColor.length) {
+      slices = slices.filter(x => x.color);
+      slices.push({ label: 'Other', value: round2(noColor.reduce((t, x) => t + x.value, 0)), color: darkMq.matches ? '#6b6b6b' : '#9a9a9a' });
+    }
+    return { slices, total: round2(slices.reduce((t, x) => t + x.value, 0)) };
+  }
+
+  function legendList(slices, total) {
+    return h('ul', { class: 'legend' }, slices.map(x => h('li', {},
+      h('span', { class: 'sw', style: { background: x.color } }),
+      h('span', { class: 'lg-name' }, x.label),
+      h('span', { class: 'lg-val' }, `${money(x.value)} · ${Math.round((x.value / total) * 100)}%`))));
+  }
+
+  function purchaseRow(p) {
+    const cat = catById(p.category_id);
+    const meta = [p.note ? (cat ? cat.name : 'Unknown') : null, multi() ? memberName(p.member_id) : null, dayLabel(p.purchased_on)].filter(Boolean).join(' · ');
+    return h('li', {}, h('button', { class: 'row', type: 'button', onclick: () => openPurchase(p) },
+      h('span', { class: 'row-main' }, h('span', { class: 'row-title' }, p.note || (cat ? cat.name : 'Purchase')), h('span', { class: 'row-meta' }, meta)),
+      h('span', { class: `row-amt${num(p.amount) < 0 ? ' is-refund' : ''}` }, num(p.amount) < 0 ? `Refund ${money(-num(p.amount))}` : money(p.amount))));
+  }
+
+  /* ---------- Home (dashboard) ---------- */
 
   function renderHome() {
     const month = thisMonth();
     const envs = envelopes(UI.view, month);
-    let monthly = 0, left = 0, reserves = 0;
-    for (const e of envs) { monthly += num(e.b.allowance); left += num(e.b.allowance_left); reserves += num(e.b.reserves_left) - num(e.b.shortfall); }
+    let monthly = 0, left = 0, spent = 0, reserves = 0;
+    for (const e of envs) { monthly += num(e.b.allowance); left += num(e.b.allowance_left); spent += num(e.b.spent); reserves += reservesNow(e.b); }
+    reserves = round2(reserves);
     const missing = missingAmounts();
+    const now = new Date();
+    const day = now.getDate(), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const elapsed = day / days;
+    const used = monthly > 0 ? Math.max(0, spent) / monthly : 0;
 
-    const items = envs.map(({ cat, memberId, b }) => {
-      const noAmount = cat.kind === 'separate' && allowanceFor(cat.id, memberId, month) == null;
-      const who = cat.kind === 'separate' && UI.view === 'household' ? memberName(memberId) : null;
-      return h('li', { class: 'card cat' },
-        h('div', { class: 'cat-top' },
-          h('h2', { class: 'cat-name' }, cat.name, who && h('span', { class: 'who' }, ` · ${who}`),
-            h('span', { class: 'tag' }, cat.kind === 'shared' ? 'Shared' : 'Separate')),
-          h('span', { class: 'cat-per' }, noAmount ? 'No amount yet' : `${money(b.allowance)}/mo`)),
-        bar(b),
-        h('p', { class: `cat-status${num(b.shortfall) > 0 ? ' is-short' : ''}` }, noAmount ? (isMe(memberId) ? 'Set your amount in Settings' : 'Amount not set yet') : statusText(b)));
-    });
+    const kpi = (label, value, cls, sub) => h('div', { class: 'kpi' },
+      h('p', { class: 'kpi-label' }, label), h('p', { class: `kpi-value${cls ? ` ${cls}` : ''}` }, value), sub && h('p', { class: 'kpi-sub' }, sub));
 
-    show(h('div', { class: 'stack-lg' },
-      h('div', { class: 'stack' },
-        h('p', { class: 'eyebrow' }, S.household ? S.household.name : 'Your budget'),
-        h('h1', {}, monthLabel(month))),
-      viewToggle(renderHome),
+    const catsBody = h('div', {});
+    const fillCats = () => catsBody.replaceChildren(barKey(UI.barMode), categoryRows(envs, UI.barMode, month));
+    fillCats();
+    const modeName = nextId('bm');
+    const modeSeg = h('fieldset', { class: 'plain' }, h('legend', { class: 'vh' }, 'Bar view'),
+      h('div', { class: 'seg' }, [['monthly', 'Monthly'], ['reserves', 'Reserves'], ['both', 'Both']].map(([v, l]) =>
+        h('label', {}, h('input', { type: 'radio', name: modeName, value: v, checked: UI.barMode === v, onchange: () => {
+          UI.barMode = v; localStorage.setItem('budget-barmode', v); fillCats();
+        } }), h('span', {}, l)))));
+
+    const { slices, total } = spendingSlices(envs);
+    const recent = S.purchases.filter(p => p.purchased_on <= todayIso()).slice(0, 5);
+
+    show(h('div', { class: 'page' },
+      h('div', { class: 'page-head' },
+        h('div', {}, h('p', { class: 'eyebrow' }, S.household ? S.household.name : 'Your budget'), h('h1', {}, monthLabel(month))),
+        viewToggle(renderHome)),
       missing.length ? h('div', { class: 'notice row-between' },
         h('span', {}, `Set your monthly amount for ${missing.map(c => c.name).join(' and ')}.`),
         h('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => { sessionStorage.removeItem('budget-amounts-later'); renderYourAmounts(); } }, 'Set amounts')) : null,
-      h('div', { class: 'summary' },
-        h('div', { class: 'card' }, h('p', { class: 'small muted' }, 'Left this month'), h('p', { class: 'num' }, money(left))),
-        h('div', { class: 'card' }, h('p', { class: 'small muted' }, 'Monthly budget'), h('p', { class: 'num' }, money(monthly)))),
-      reserves !== 0 ? h('p', { class: 'small muted reserves-line' }, reserves > 0 ? `Plus ${money(reserves)} saved in reserves across your categories.` : `${money(-reserves)} short across your categories.`) : null,
-      h('section', { 'aria-label': 'Categories' }, h('ul', { class: 'cats' }, items)),
-      h('p', { class: 'note' }, h('a', { href: '#/history', class: 'link' }, 'See purchases'), ' · ', h('a', { href: '#/import', class: 'link' }, 'Import a statement'))));
+      h('section', { class: 'kpis summary', 'aria-label': 'This month' },
+        kpi('Left this month', money(left)),
+        kpi('Spent', money(spent)),
+        kpi('Monthly budget', money(monthly)),
+        kpi('In reserves', reserves < 0 ? `${money(-reserves)} short` : money(reserves), reserves > 0 ? 'good' : reserves < 0 ? 'bad' : '')),
+      h('section', { class: 'card pace', 'aria-labelledby': 'pace-h' },
+        h('div', { class: 'pace-top' },
+          h('h2', { id: 'pace-h' }, `Day ${day} of ${days}`),
+          h('span', { class: 'muted' }, `${Math.round(used * 100)}% of the monthly budget spent · ${Math.round(elapsed * 100)}% of the month gone`)),
+        h('div', { class: 'pace-track', 'aria-hidden': 'true' },
+          h('div', { class: 'pace-fill', style: { width: `${Math.min(100, used * 100)}%` } }),
+          h('div', { class: 'pace-mark', style: { left: `calc(${elapsed * 100}% - 1px)` } })),
+        h('div', { class: 'pace-legend', 'aria-hidden': 'true' }, h('span', {}, h('i'), 'Spent'), h('span', {}, h('i', { class: 'm' }), 'Today'))),
+      h('div', { class: 'dash' },
+        h('section', { class: 'card', 'aria-labelledby': 'cats-h' },
+          h('div', { class: 'card-head' }, h('h2', { id: 'cats-h' }, 'Categories'), modeSeg),
+          catsBody),
+        h('div', { class: 'dash-side' },
+          h('section', { class: 'card', 'aria-labelledby': 'spend-h' },
+            h('div', { class: 'card-head' }, h('h2', { id: 'spend-h' }, 'Spending this month'), h('a', { href: '#/charts' }, 'See charts')),
+            total > 0 ? h('div', { class: 'donut-wrap' }, donut(slices, total), legendList(slices, total))
+              : h('p', { class: 'muted small' }, 'Nothing spent yet this month.')),
+          h('section', { class: 'card', 'aria-labelledby': 'recent-h' },
+            h('div', { class: 'card-head' }, h('h2', { id: 'recent-h' }, 'Recent purchases'), h('a', { href: '#/history' }, 'See all')),
+            recent.length ? h('ul', { class: 'recent' }, recent.map(purchaseRow))
+              : h('div', { class: 'stack-sm' }, h('p', { class: 'muted small' }, 'No purchases yet.'),
+                h('a', { class: 'link small', href: '#/import' }, 'Import a statement')))))));
   }
 
   /* ---------- Add / edit a purchase ---------- */
@@ -642,6 +776,10 @@
 
   /* ---------- History ---------- */
 
+  const wideMq = window.matchMedia('(min-width: 960px)');
+  wideMq.addEventListener('change', () => { if (S.member && S.categories.length && /history/.test(location.hash)) renderHistory(); });
+  UI.sort = { key: 'date', dir: 'desc' };
+
   function monthNav(month, set) {
     const first = [...S.purchases.map(p => monthOf(p.purchased_on)), ...S.allowances.map(a => a.effective_from)].sort()[0] || thisMonth();
     const last = thisMonth();
@@ -650,37 +788,81 @@
     return h('div', { class: 'month-nav' }, prev, h('p', { class: 'month-title', 'aria-live': 'polite' }, monthLabel(month)), next);
   }
 
+  function historyTable(list, total) {
+    const sortBtn = (key, label) => {
+      const on = UI.sort.key === key;
+      return h('button', { class: 'sort', type: 'button', onclick: () => {
+        UI.sort = { key, dir: on && UI.sort.dir === 'desc' ? 'asc' : 'desc' };
+        renderHistory();
+        const again = main.querySelector(`th[data-key="${key}"] .sort`);
+        if (again) again.focus();
+      } }, label, on && icon(UI.sort.dir === 'desc' ? 'down' : 'up'));
+    };
+    const th = (key, label, cls) => h('th', { scope: 'col', class: cls, 'data-key': key, 'aria-sort': UI.sort.key === key ? (UI.sort.dir === 'desc' ? 'descending' : 'ascending') : null }, sortBtn(key, label));
+    const showWho = multi();
+    return h('div', { class: 'card tbl-card' }, h('table', { class: 'htable' },
+      h('caption', { class: 'vh' }, 'Purchases'),
+      h('thead', {}, h('tr', {},
+        th('date', 'Date'),
+        h('th', { scope: 'col' }, 'Description'),
+        h('th', { scope: 'col' }, 'Category'),
+        showWho && h('th', { scope: 'col' }, 'Logged by'),
+        h('th', { scope: 'col' }, 'Source'),
+        th('amount', 'Amount', 'n'))),
+      h('tbody', {}, list.map(p => {
+        const cat = catById(p.category_id);
+        return h('tr', {},
+          h('td', { class: 'tnum' }, dateFromIso(p.purchased_on).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })),
+          h('td', { class: 'desc' }, h('button', { type: 'button', onclick: () => openPurchase(p) }, p.note || (cat ? cat.name : 'Purchase'))),
+          h('td', {}, cat ? [cat.name, ' ', kindBadge(cat.kind)] : 'Unknown'),
+          showWho && h('td', {}, memberName(p.member_id)),
+          h('td', { class: 'muted' }, p.source === 'import' ? 'Imported' : p.source === 'bank' ? 'Bank' : 'Added'),
+          h('td', { class: `n${num(p.amount) < 0 ? ' is-refund' : ''}` }, num(p.amount) < 0 ? `Refund ${money(-num(p.amount))}` : money(p.amount)));
+      })),
+      h('tfoot', {}, h('tr', {}, h('td', { colspan: showWho ? 5 : 4 }, `${list.length} ${list.length === 1 ? 'purchase' : 'purchases'}`), h('td', { class: 'n' }, money(total))))));
+  }
+
   function renderHistory() {
     const month = UI.historyMonth || thisMonth();
     const end = addMonths(month, 1);
-    const catSel = h('select', { id: nextId('cf'), onchange: e => { UI.historyCat = e.target.value; renderHistory(); } },
+    const catSel = h('select', { id: nextId('cf'), onchange: e => { UI.historyCat = e.target.value; renderHistory(); const s = main.querySelector('.filter select'); if (s) s.focus(); } },
       h('option', { value: '' }, 'All categories'),
       [...S.categories].sort((a, b) => a.sort_order - b.sort_order).map(c => h('option', { value: c.id, selected: UI.historyCat === c.id }, c.name + (c.archived ? ' (hidden)' : ''))));
-    const list = S.purchases.filter(p => p.purchased_on >= month && p.purchased_on < end && (!UI.historyCat || p.category_id === UI.historyCat));
+    let list = S.purchases.filter(p => p.purchased_on >= month && p.purchased_on < end && (!UI.historyCat || p.category_id === UI.historyCat));
     const total = list.reduce((t, p) => t + num(p.amount), 0);
 
-    const groups = new Map();
-    for (const p of list) { if (!groups.has(p.purchased_on)) groups.set(p.purchased_on, []); groups.get(p.purchased_on).push(p); }
+    let body;
+    if (!list.length) {
+      body = h('div', { class: 'card empty' },
+        h('p', {}, UI.historyCat ? 'No purchases in this category this month.' : 'No purchases this month yet.'),
+        h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => openPurchase() }, 'Add a purchase'));
+    } else if (wideMq.matches) {
+      const dir = UI.sort.dir === 'desc' ? -1 : 1;
+      list = [...list].sort((a, b) => UI.sort.key === 'amount'
+        ? (num(a.amount) - num(b.amount)) * dir
+        : (a.purchased_on === b.purchased_on ? (a.created_at < b.created_at ? -1 : 1) : a.purchased_on < b.purchased_on ? -1 : 1) * dir);
+      body = historyTable(list, total);
+    } else {
+      const groups = new Map();
+      for (const p of list) { if (!groups.has(p.purchased_on)) groups.set(p.purchased_on, []); groups.get(p.purchased_on).push(p); }
+      body = h('div', { class: 'stack' }, [...groups].map(([day, ps]) => h('section', { class: 'day' },
+        h('h2', { class: 'day-h' }, dayLabel(day)),
+        h('ul', { class: 'rows card' }, ps.map(p => {
+          const cat = catById(p.category_id);
+          const meta = [p.note ? (cat ? cat.name : 'Unknown') : null, multi() ? memberName(p.member_id) : null, p.source === 'import' ? 'Imported' : null].filter(Boolean).join(' · ');
+          return h('li', {}, h('button', { class: 'row', type: 'button', onclick: () => openPurchase(p) },
+            h('span', { class: 'row-main' }, h('span', { class: 'row-title' }, p.note || (cat ? cat.name : 'Purchase')), meta && h('span', { class: 'row-meta' }, meta)),
+            h('span', { class: `row-amt${num(p.amount) < 0 ? ' is-refund' : ''}` }, num(p.amount) < 0 ? `Refund ${money(-num(p.amount))}` : money(p.amount))));
+        })))));
+    }
 
-    const body = list.length ? h('div', { class: 'stack' }, [...groups].map(([day, ps]) => h('section', { class: 'day' },
-      h('h2', { class: 'day-h' }, dayLabel(day)),
-      h('ul', { class: 'rows card' }, ps.map(p => {
-        const cat = catById(p.category_id);
-        const meta = [p.note ? (cat ? cat.name : 'Unknown') : null, multi() ? memberName(p.member_id) : null, p.source === 'import' ? 'Imported' : null].filter(Boolean).join(' · ');
-        return h('li', {}, h('button', { class: 'row', type: 'button', onclick: () => openPurchase(p) },
-          h('span', { class: 'row-main' }, h('span', { class: 'row-title' }, p.note || (cat ? cat.name : 'Purchase')), meta && h('span', { class: 'row-meta' }, meta)),
-          h('span', { class: `row-amt${num(p.amount) < 0 ? ' is-refund' : ''}` }, num(p.amount) < 0 ? `Refund ${money(-num(p.amount))}` : money(p.amount))));
-      }))))) : h('div', { class: 'card empty' },
-      h('p', {}, UI.historyCat ? 'No purchases in this category this month.' : 'No purchases this month yet.'),
-      h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => openPurchase() }, 'Add a purchase'));
-
-    show(h('div', { class: 'stack-lg' },
-      h('div', { class: 'row-between' }, h('h1', {}, 'History'),
+    show(h('div', { class: 'page' },
+      h('div', { class: 'page-head' }, h('h1', {}, 'History'),
         h('a', { class: 'btn btn-quiet btn-sm', href: '#/import' }, icon('file'), 'Import a statement')),
-      monthNav(month, m => { UI.historyMonth = m; renderHistory(); }),
-      h('div', { class: 'filters' },
-        h('label', { class: 'label', for: catSel.id }, 'Category'), catSel,
-        h('p', { class: 'small muted' }, `${list.length} ${list.length === 1 ? 'purchase' : 'purchases'} · ${money(total)}`)),
+      h('div', { class: 'toolbar' },
+        monthNav(month, m => { UI.historyMonth = m; renderHistory(); }),
+        h('div', { class: 'filter' }, h('label', { class: 'label', for: catSel.id }, 'Category'), catSel)),
+      h('p', { class: 'small muted' }, `${list.length} ${list.length === 1 ? 'purchase' : 'purchases'} · ${money(total)}`),
       body));
   }
 
@@ -826,11 +1008,11 @@
         h('tbody', {}, rows.map(r => h('tr', {}, r.map((x, i) => i ? h('td', { class: 'n' }, x) : h('th', { scope: 'row' }, x)))))));
   }
 
-  function donut(slices, total) {
-    const R = 80, r = 52, C = 100;
+  function donut(slices, total, cls = 'donut') {
+    const R = 80, r = 54, C = 100;
     const g = s('g', {});
     let a0 = -Math.PI / 2;
-    const gap = slices.length > 1 ? 0.012 : 0;
+    const gap = slices.length > 1 ? 0.014 : 0;
     for (const sl of slices) {
       const frac = sl.value / total;
       const a1 = a0 + frac * Math.PI * 2;
@@ -843,9 +1025,9 @@
       g.append(s('path', { d, fill: sl.color, class: 'slice' }, s('title', {}, `${sl.label}: ${money(sl.value)} (${Math.round(frac * 100)}%)`)));
       a0 = a1;
     }
-    return s('svg', { viewBox: '0 0 200 200', class: 'donut', role: 'img', 'aria-label': `Spending by category, ${money(total)} total` }, g,
-      s('text', { x: C, y: C - 4, 'text-anchor': 'middle', class: 'donut-total' }, money(total)),
-      s('text', { x: C, y: C + 16, 'text-anchor': 'middle', class: 'donut-sub' }, 'spent'));
+    return s('svg', { viewBox: '0 0 200 200', class: cls, role: 'img', 'aria-label': `Spending by category, ${money(total)} total` }, g,
+      s('text', { x: C, y: C + 2, 'text-anchor': 'middle', class: 'donut-total' }, money(total)),
+      s('text', { x: C, y: C + 22, 'text-anchor': 'middle', class: 'donut-sub' }, 'spent'));
   }
 
   function renderCharts() {
@@ -854,78 +1036,61 @@
     const envs = envelopes(UI.view, month).filter(e => num(e.b.allowance) > 0 || num(e.b.spent) !== 0 || num(e.b.reserves_start) !== 0);
     const label = e => e.cat.kind === 'separate' && UI.view === 'household' ? `${e.cat.name} (${memberName(e.memberId)})` : e.cat.name;
 
-    // 1. Spending by category (net of refunds), one slice per category.
-    const byCat = new Map();
-    for (const e of envs) byCat.set(e.cat.id, (byCat.get(e.cat.id) || 0) + num(e.b.spent));
-    let slices = [...byCat].filter(([, v]) => v > 0).map(([id, v]) => ({ cat: catById(id), value: round2(v) }))
-      .sort((a, b) => a.cat.sort_order - b.cat.sort_order)
-      .map(x => ({ label: x.cat.name, value: x.value, color: catColor(x.cat) }));
-    const noColor = slices.filter(x => !x.color);
-    if (noColor.length) {
-      slices = slices.filter(x => x.color);
-      slices.push({ label: 'Other', value: round2(noColor.reduce((t, x) => t + x.value, 0)), color: darkMq.matches ? '#6b6b6b' : '#9a9a9a' });
-    }
-    const spent = round2(slices.reduce((t, x) => t + x.value, 0));
-
-    const spendCard = h('section', { class: 'card stack', 'aria-labelledby': 'c1' },
-      h('h2', { id: 'c1' }, 'Spending by category'),
+    // 1. Spending by category.
+    const { slices, total: spent } = spendingSlices(envs);
+    const spendCard = h('section', { class: 'card', 'aria-labelledby': 'c1' },
+      h('div', { class: 'card-head' }, h('h2', { id: 'c1' }, 'Spending by category')),
       spent > 0 ? [
-        h('div', { class: 'donut-wrap' }, donut(slices, spent),
-          h('ul', { class: 'legend' }, slices.map(x => h('li', {},
-            h('span', { class: 'sw', style: { background: x.color } }),
-            h('span', { class: 'lg-name' }, x.label),
-            h('span', { class: 'lg-val' }, `${money(x.value)} · ${Math.round((x.value / spent) * 100)}%`))))),
+        h('div', { class: 'donut-wrap lg' }, donut(slices, spent, 'donut donut-lg'), legendList(slices, spent)),
         chartTable('Spending by category', ['Category', 'Spent', 'Share'], slices.map(x => [x.label, money(x.value), `${Math.round((x.value / spent) * 100)}%`])),
       ] : h('p', { class: 'muted' }, 'No spending recorded for this month.'));
 
-    // 2. Spent vs. monthly amount.
+    // 2. Spent vs. monthly amount: every row the same length; each row is scaled to its own budget.
     const rows2 = envs.filter(e => num(e.b.allowance) > 0 || num(e.b.spent) > 0);
-    const max2 = Math.max(1, ...rows2.map(e => Math.max(num(e.b.allowance), num(e.b.spent))));
-    const spentVs = h('section', { class: 'card stack', 'aria-labelledby': 'c2' },
-      h('h2', { id: 'c2' }, 'Spent vs. monthly amount'),
-      h('div', { class: 'key' },
-        h('span', {}, h('i', { class: 'k-within' }), 'Spent within the monthly amount'),
-        h('span', {}, h('i', { class: 'k-over' }), 'Spent from reserves'),
-        h('span', {}, h('i', { class: 'k-track' }), 'Monthly amount')),
+    const anyOver = rows2.some(e => num(e.b.allowance) > 0 && num(e.b.spent) > num(e.b.allowance));
+    const spentVs = h('section', { class: 'card', 'aria-labelledby': 'c2' },
+      h('div', { class: 'card-head' }, h('h2', { id: 'c2' }, 'Spent vs. monthly amount')),
+      h('div', { class: 'key', 'aria-hidden': 'true' },
+        h('span', {}, h('i', { class: 'k-within' }), 'Spent'),
+        anyOver && h('span', {}, h('i', { class: 'k-over' }), 'Spent from reserves'),
+        h('span', {}, h('i', { class: 'k-track' }), 'Left of the monthly amount')),
       h('ul', { class: 'hbars', role: 'list' }, rows2.map(e => {
         const a = num(e.b.allowance), sp = Math.max(0, num(e.b.spent));
-        const within = a > 0 ? Math.min(sp, a) : 0, over = a > 0 ? Math.max(0, sp - a) : 0, unbudgeted = a > 0 ? 0 : sp;
+        const scale = Math.max(a, sp) || 1;
+        const within = a > 0 ? Math.min(sp, a) : 0, over = a > 0 ? Math.max(0, sp - a) : 0, none = a > 0 ? 0 : sp;
         return h('li', {},
-          h('div', { class: 'hb-top' }, h('span', { class: 'hb-name' }, label(e)), h('span', { class: 'hb-val' }, a > 0 ? `${money(sp)} of ${money(a)}` : `${money(sp)} \u00b7 no monthly amount`)),
-          h('div', { class: 'hb-track', 'aria-hidden': 'true', style: { width: `${(a / max2) * 100}%` } }),
-          h('div', { class: 'hb-fill', 'aria-hidden': 'true' },
-            within > 0 && h('i', { class: 'k-within', style: { width: `${(within / max2) * 100}%` } }),
-            over > 0 && h('i', { class: 'k-over', style: { width: `${(over / max2) * 100}%` } }),
-            unbudgeted > 0 && h('i', { class: 'k-none', style: { width: `${(unbudgeted / max2) * 100}%` } })));
+          h('div', { class: 'hb-top' }, h('span', { class: 'hb-name' }, label(e)),
+            h('span', { class: 'hb-val' }, a > 0 ? `${money(sp)} of ${money(a)} · ${Math.round((sp / a) * 100)}%` : `${money(sp)} · no monthly amount`)),
+          h('div', { class: 'hb-bar', 'aria-hidden': 'true' },
+            within > 0 && h('i', { class: 'k-within', style: { width: `${(within / scale) * 100}%` } }),
+            over > 0 && h('i', { class: 'k-over', style: { width: `${(over / scale) * 100}%` } }),
+            none > 0 && h('i', { class: 'k-none', style: { width: '100%' } })));
       })),
       chartTable('Spent vs. monthly amount', ['Category', 'Spent', 'Monthly amount'], rows2.map(e => [label(e), money(Math.max(0, num(e.b.spent))), money(e.b.allowance)])));
 
-    // 3. Reserves by category (negative = short). Current month: right now; past months: at month end.
-    const resOf = e => current ? num(e.b.reserves_left) - num(e.b.shortfall) : num(e.b.reserves_end);
+    // 3. Reserves by category (negative = short). This month: right now; past months: at month end.
+    const resOf = e => current ? reservesNow(e.b) : round2(num(e.b.reserves_end));
     const rows3 = envs.filter(e => resOf(e) !== 0 || num(e.b.allowance) > 0);
-    const max3 = Math.max(1, ...rows3.map(e => Math.abs(resOf(e))));
+    const max3 = Math.max(0, ...rows3.map(e => Math.abs(resOf(e))));
     const anyNeg = rows3.some(e => resOf(e) < 0);
-    const reservesCard = h('section', { class: 'card stack', 'aria-labelledby': 'c3' },
-      h('h2', { id: 'c3' }, current ? 'Reserves right now' : `Reserves at the end of ${monthName(month)}`),
+    const reservesCard = h('section', { class: 'card wide', 'aria-labelledby': 'c3' },
+      h('div', { class: 'card-head' }, h('h2', { id: 'c3' }, current ? 'Reserves right now' : `Reserves at the end of ${monthName(month)}`)),
       rows3.some(e => resOf(e) !== 0) ? [
-        h('ul', { class: `dbars${anyNeg ? ' has-neg' : ''}`, role: 'list' }, rows3.map(e => {
-          const v = round2(resOf(e));
-          return h('li', {},
-            h('span', { class: 'hb-name' }, label(e)),
-            h('div', { class: 'db-axis', 'aria-hidden': 'true' },
-              v !== 0 && h('i', { class: v > 0 ? 'db-pos' : 'db-neg', style: { width: `${(Math.abs(v) / max3) * (anyNeg ? 50 : 100)}%` } })),
+        h('div', { class: 'key', 'aria-hidden': 'true' }, h('span', {}, h('i', { class: 'b-res' }), 'Saved'), anyNeg && h('span', {}, h('i', { class: 'b-short' }), 'Short')),
+        h('ul', { class: 'dbars', role: 'list' }, rows3.map(e => {
+          const v = resOf(e);
+          return h('li', {}, h('span', { class: 'hb-name' }, label(e)), reservesBar(v, max3, anyNeg),
             h('span', { class: `hb-val${v < 0 ? ' is-short' : ''}` }, v < 0 ? `${money(-v)} short` : money(v)));
         })),
         chartTable('Reserves by category', ['Category', 'Reserves'], rows3.map(e => [label(e), resOf(e) < 0 ? `${money(-resOf(e))} short` : money(resOf(e))])),
       ] : h('p', { class: 'muted' }, 'No reserves yet. Money you don’t spend in a month shows up here.'));
 
-    show(h('div', { class: 'stack-lg' },
-      h('h1', {}, 'Charts'),
-      viewToggle(renderCharts),
+    show(h('div', { class: 'page' },
+      h('div', { class: 'page-head' }, h('h1', {}, 'Charts'), viewToggle(renderCharts)),
       monthNav(month, m => { UI.chartsMonth = m; renderCharts(); }),
-      spendCard, spentVs, reservesCard));
+      h('div', { class: 'chart-grid' }, spendCard, spentVs, reservesCard)));
   }
-  darkMq.addEventListener('change', () => { if ((location.hash || '').includes('charts') && S.member) renderCharts(); });
+  darkMq.addEventListener('change', () => { if (!S.member) return; if ((location.hash || '').includes('charts')) renderCharts(); else if (!location.hash || location.hash === '#/') renderHome(); });
 
   /* ---------- Settings ---------- */
 
@@ -1094,25 +1259,25 @@
       const sched = scheduledChange(c.id, mid);
       return h('li', { class: 'set-row' },
         h('div', { class: 'set-main' },
-          h('span', { class: 'row-title' }, c.name, h('span', { class: 'tag' }, c.kind === 'shared' ? 'Shared' : 'Separate')),
+          h('span', { class: 'row-title' }, h('span', { class: 'cat-label' }, c.name), kindBadge(c.kind)),
           h('span', { class: 'row-meta' }, a == null ? 'No amount yet' : `${money(a)}/mo${c.kind === 'separate' ? ' (yours)' : ''}`,
             sched ? ` · ${money(sched.amount)} from ${monthName(sched.effective_from)}` : '')),
         h('div', { class: 'set-actions' },
-          h('button', { class: 'icon-btn sm', type: 'button', 'data-move': `${c.id}:-1`, 'aria-label': `Move ${c.name} up`, disabled: i === 0, onclick: () => moveCategory(c, -1) }, icon('up')),
-          h('button', { class: 'icon-btn sm', type: 'button', 'data-move': `${c.id}:1`, 'aria-label': `Move ${c.name} down`, disabled: i === cats.length - 1, onclick: () => moveCategory(c, 1) }, icon('down')),
+          h('button', { class: 'icon-btn', type: 'button', 'data-move': `${c.id}:-1`, 'aria-label': `Move ${c.name} up`, disabled: i === 0, onclick: () => moveCategory(c, -1) }, icon('up')),
+          h('button', { class: 'icon-btn', type: 'button', 'data-move': `${c.id}:1`, 'aria-label': `Move ${c.name} down`, disabled: i === cats.length - 1, onclick: () => moveCategory(c, 1) }, icon('down')),
           h('button', { class: 'btn btn-quiet btn-sm', type: 'button', 'aria-label': `Edit ${c.name}`, onclick: () => openCategoryEditor(c) }, 'Edit')));
     });
 
-    const section = (title, ...kids) => h('section', { class: 'stack', 'aria-labelledby': `s-${title.replace(/\W/g, '')}` },
-      h('h2', { id: `s-${title.replace(/\W/g, '')}` }, title), ...kids);
+    const section = (title, ...kids) => {
+      const id = `s-${title.replace(/\W/g, '')}`;
+      return h('section', { class: 'section', 'aria-labelledby': id }, h('h2', { id }, title), ...kids);
+    };
 
-    show(h('div', { class: 'stack-lg' },
-      h('h1', {}, 'Settings'),
-
+    const left = h('div', { class: 'stack-lg' },
       section('Categories and amounts',
         h('p', { class: 'hint' }, 'Change a name or amount any time. New amounts can start this month or next; earlier months keep what they had.'),
         h('ul', { class: 'card set-list' }, catRows),
-        h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => openCategoryEditor() }, '+ Add a category'),
+        h('div', {}, h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => openCategoryEditor() }, icon('plus'), 'Add a category')),
         hidden.length ? h('div', { class: 'stack-sm' },
           h('h3', { class: 'label' }, 'Hidden categories'),
           h('ul', { class: 'card set-list' }, hidden.map(c => h('li', { class: 'set-row' },
@@ -1121,8 +1286,9 @@
               try { ok(await sb.from('categories').update({ archived: false }).eq('id', c.id)); toast(`${c.name} is back`); await refresh(); }
               catch (ex) { toast(friendly(ex)); }
             } }, 'Unhide')))),
-          h('p', { class: 'hint' }, 'Hidden categories keep their purchases and history.')) : null),
+          h('p', { class: 'hint' }, 'Hidden categories keep their purchases and history.')) : null));
 
+    const right = h('div', { class: 'stack-lg' },
       section('Household',
         h('ul', { class: 'card set-list' },
           h('li', { class: 'set-row' },
@@ -1133,7 +1299,7 @@
             h('div', { class: 'set-main' },
               h('span', { class: 'row-title' }, m.display_name, isMe(m.id) ? ' (you)' : ''),
               h('span', { class: 'row-meta' }, m.role === 'owner' ? 'Owner' : 'Member'))))),
-        owner ? h('button', { class: 'btn btn-quiet', type: 'button', onclick: openInvite }, 'Invite someone')
+        owner ? h('div', {}, h('button', { class: 'btn btn-quiet', type: 'button', onclick: openInvite }, 'Invite someone'))
           : h('p', { class: 'hint' }, 'The household owner can invite people.')),
 
       section('You',
@@ -1160,18 +1326,22 @@
       section('Install on your phone',
         h('ul', { class: 'hint-list' },
           h('li', {}, 'iPhone: open this page in Safari, tap Share, then Add to Home Screen.'),
-          h('li', {}, 'Android: open it in Chrome, tap the menu, then Install app.')))));
+          h('li', {}, 'Android: open it in Chrome, tap the menu, then Install app.'))));
+
+    show(h('div', { class: 'page' },
+      h('div', { class: 'page-head' }, h('h1', {}, 'Settings')),
+      h('div', { class: 'settings-grid' }, left, right)));
   }
 
   /* ---------- Start ---------- */
 
-  nav.querySelector('[data-act="add"]').addEventListener('click', () => openPurchase());
+  document.querySelectorAll('[data-act="add"]').forEach(b => b.addEventListener('click', () => openPurchase()));
 
   sb.auth.onAuthStateChange(ev => {
     if (ev === 'SIGNED_OUT' && S.user) {
       S = EMPTY();
       UI.importData = null;
-      nav.hidden = true;
+      setShell(false);
       dlg.open && dlg.close();
       renderSignIn();
     }
@@ -1179,7 +1349,7 @@
 
   captureJoinLink();
   load().catch(ex => {
-    nav.hidden = true;
+    setShell(false);
     show(h('div', { class: 'boot' },
       h('h1', { class: 'boot-t' }, 'Budget'),
       h('p', { class: 'error' }, friendly(ex)),

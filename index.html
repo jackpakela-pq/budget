@@ -8,8 +8,8 @@
 <meta name="referrer" content="no-referrer">
 <title>Budget</title>
 <meta name="description" content="Our monthly budget.">
-<meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f6f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Budget">
@@ -17,22 +17,52 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
+<aside class="sidebar" id="side" aria-label="Sidebar" hidden>
+  <div class="side-brand"><img src="icons/icon-192.png" alt="" width="28" height="28">Budget</div>
+  <button type="button" class="btn btn-primary side-add" data-act="add">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add purchase
+  </button>
+  <nav aria-label="Main">
+    <a class="side-link" href="#/" data-nav="">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard
+    </a>
+    <a class="side-link" href="#/history" data-nav="history">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>History
+    </a>
+    <a class="side-link" href="#/charts" data-nav="charts">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Charts
+    </a>
+    <a class="side-link" href="#/import" data-nav="import">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Import
+    </a>
+    <a class="side-link" href="#/settings" data-nav="settings">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings
+    </a>
+  </nav>
+  <div class="side-foot" id="side-foot"></div>
+</aside>
+
 <main id="main" tabindex="-1">
-  <div class="boot"><p class="boot-t">Budget</p><p class="boot-s">Loading…</p></div>
+  <div class="skel" aria-label="Loading" role="status">
+    <i class="sk-1"></i>
+    <i class="sk-2"></i>
+    <i class="sk-3"></i>
+  </div>
 </main>
 
 <nav class="tabbar" id="nav" aria-label="Main" hidden>
   <a href="#/" data-nav="">
-    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/></svg>
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
     <span>Home</span>
   </a>
   <a href="#/history" data-nav="history">
-    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
     <span>History</span>
   </a>
   <button type="button" class="tab-add" data-act="add">
@@ -44,7 +74,7 @@
     <span>Charts</span>
   </a>
   <a href="#/settings" data-nav="settings">
-    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
     <span>Settings</span>
   </a>
 </nav>

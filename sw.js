@@ -1,9 +1,9 @@
 /* Budget: offline shell.
    Network first for the app's own files, so a new version shows up as soon as it's published;
    the saved copy is only used when there's no connection. Budget data is never cached here. */
-const CACHE = 'budget-shell-v1';
+const CACHE = 'budget-shell-v2';
 const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'app.js', 'import.js', 'vendor/supabase.js',
-  'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+  'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'fonts/inter-latin-wght-normal.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

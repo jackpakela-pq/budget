@@ -10,4 +10,5 @@ project, behind sign-in, and its access rules only answer to members of each hou
 - `import.js`: reads card statements (PDF, CSV, OFX/QFX) in the browser; files are never uploaded
 - `config.js`: Supabase project URL and publishable key (safe to publish)
 - `sw.js`, `manifest.webmanifest`, `icons/`: home-screen install and offline shell
+- `fonts/`: Inter (SIL Open Font License, see `fonts/INTER-LICENSE.txt`)
 - `vendor/`: the Supabase client and pdf.js (Apache 2.0, see `vendor/pdfjs/LICENSE`)
